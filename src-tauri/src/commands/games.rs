@@ -244,7 +244,7 @@ mod tests {
     }
 
     fn group(conn: &Connection) -> i64 {
-        groups::create(conn, root(), "SNES", "x {rom}", &MediaInput::Keep).unwrap().id
+        groups::create(conn, root(), "SNES", "x {rom}", Default::default(), &MediaInput::Keep).unwrap().id
     }
 
     #[test]

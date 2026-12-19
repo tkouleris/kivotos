@@ -1,8 +1,12 @@
+/** Shape of a group's boxart. */
+export type Orientation = "portrait" | "landscape";
+
 export interface Group {
   id: number;
   name: string;
   commandTemplate: string;
   imagePath: string | null;
+  boxartOrientation: Orientation;
   sortOrder: number;
   createdAt: string;
 }

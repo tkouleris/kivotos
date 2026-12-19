@@ -1,13 +1,14 @@
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
-use crate::models::Group;
+use crate::models::{Group, Orientation};
 use crate::media::{Kind, MediaInput, MediaTxn};
 use crate::paths::media_dir;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::path::Path;
 use tauri::State;
 
-const COLUMNS: &str = "id, name, command_template, image_path, sort_order, created_at";
+const COLUMNS: &str =
+    "id, name, command_template, image_path, boxart_orientation, sort_order, created_at";
 
 fn from_row(r: &Row) -> rusqlite::Result<Group> {
     Ok(Group {
@@ -15,8 +16,9 @@ fn from_row(r: &Row) -> rusqlite::Result<Group> {
         name: r.get(1)?,
         command_template: r.get(2)?,
         image_path: r.get(3)?,
-        sort_order: r.get(4)?,
-        created_at: r.get(5)?,
+        boxart_orientation: r.get(4)?,
+        sort_order: r.get(5)?,
+        created_at: r.get(6)?,
     })
 }
 
@@ -63,14 +65,15 @@ pub fn create(
     root: &Path,
     name: &str,
     command_template: &str,
+    orientation: Orientation,
     image: &MediaInput,
 ) -> AppResult<Group> {
     let (name, template) = validate(name, command_template)?;
     let tx = conn.unchecked_transaction()?;
     tx.execute(
-        "INSERT INTO groups (name, command_template, sort_order)
-         VALUES (?1, ?2, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM groups))",
-        params![name, template],
+        "INSERT INTO groups (name, command_template, boxart_orientation, sort_order)
+         VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM groups))",
+        params![name, template, orientation],
     )?;
     let id = tx.last_insert_rowid();
     let mut media = MediaTxn::new(root);
@@ -87,6 +90,7 @@ pub fn update(
     id: i64,
     name: &str,
     command_template: &str,
+    orientation: Orientation,
     image: &MediaInput,
 ) -> AppResult<Group> {
     let (name, template) = validate(name, command_template)?;
@@ -94,8 +98,9 @@ pub fn update(
     let mut media = MediaTxn::new(root);
     let image_path = media.apply(Kind::GroupImage, id, current.image_path, image)?;
     conn.execute(
-        "UPDATE groups SET name = ?1, command_template = ?2, image_path = ?3 WHERE id = ?4",
-        params![name, template, image_path, id],
+        "UPDATE groups SET name = ?1, command_template = ?2, boxart_orientation = ?3,
+         image_path = ?4 WHERE id = ?5",
+        params![name, template, orientation, image_path, id],
     )?;
     media.commit();
     get(conn, id)
@@ -141,9 +146,10 @@ pub fn create_group(
     db: State<Db>,
     name: String,
     command_template: String,
+    boxart_orientation: Orientation,
     image: MediaInput,
 ) -> AppResult<Group> {
-    create(&db.conn(), &media_dir(), &name, &command_template, &image)
+    create(&db.conn(), &media_dir(), &name, &command_template, boxart_orientation, &image)
 }
 
 #[tauri::command]
@@ -152,9 +158,10 @@ pub fn update_group(
     id: i64,
     name: String,
     command_template: String,
+    boxart_orientation: Orientation,
     image: MediaInput,
 ) -> AppResult<Group> {
-    update(&db.conn(), &media_dir(), id, &name, &command_template, &image)
+    update(&db.conn(), &media_dir(), id, &name, &command_template, boxart_orientation, &image)
 }
 
 #[tauri::command]
@@ -174,21 +181,22 @@ mod tests {
     use crate::media::test_util::{file, temp_dir};
 
     const KEEP: &MediaInput = &MediaInput::Keep;
+    const P: Orientation = Orientation::Portrait;
 
     pub fn add(conn: &Connection, name: &str) -> Group {
-        create(conn, Path::new("/nonexistent"), name, "x {rom}", KEEP).unwrap()
+        create(conn, Path::new("/nonexistent"), name, "x {rom}", P, KEEP).unwrap()
     }
 
     #[test]
     fn create_list_update_delete() {
         let conn = open_in_memory().unwrap();
         let root = Path::new("/nonexistent");
-        let a = create(&conn, root, " SNES ", "mednafen {rom}", KEEP).unwrap();
+        let a = create(&conn, root, " SNES ", "mednafen {rom}", P, KEEP).unwrap();
         let b = add(&conn, "PS1");
         assert_eq!(a.name, "SNES");
         assert_eq!((a.sort_order, b.sort_order), (0, 1));
 
-        let a = update(&conn, root, a.id, "Super Nintendo", "snes9x {rom}", KEEP).unwrap();
+        let a = update(&conn, root, a.id, "Super Nintendo", "snes9x {rom}", P, KEEP).unwrap();
         assert_eq!(a.command_template, "snes9x {rom}");
 
         delete(&conn, root, b.id).unwrap();
@@ -199,17 +207,17 @@ mod tests {
     fn rejects_bad_input() {
         let conn = open_in_memory().unwrap();
         let root = Path::new("/nonexistent");
-        assert!(create(&conn, root, "", "x {rom}", KEEP).is_err());
-        assert!(create(&conn, root, "SNES", "mednafen", KEEP).is_err());
-        assert!(create(&conn, root, "SNES", "mednafen '{rom}", KEEP).is_err());
-        assert!(update(&conn, root, 99, "SNES", "x {rom}", KEEP).is_err());
+        assert!(create(&conn, root, "", "x {rom}", P, KEEP).is_err());
+        assert!(create(&conn, root, "SNES", "mednafen", P, KEEP).is_err());
+        assert!(create(&conn, root, "SNES", "mednafen '{rom}", P, KEEP).is_err());
+        assert!(update(&conn, root, 99, "SNES", "x {rom}", P, KEEP).is_err());
     }
 
     #[test]
     fn failed_image_import_creates_nothing() {
         let conn = open_in_memory().unwrap();
         let bad = MediaInput::Set { path: "/missing.png".into() };
-        assert!(create(&conn, Path::new("/nonexistent"), "SNES", "x {rom}", &bad).is_err());
+        assert!(create(&conn, Path::new("/nonexistent"), "SNES", "x {rom}", P, &bad).is_err());
         assert!(list(&conn).unwrap().is_empty());
     }
 
@@ -219,11 +227,21 @@ mod tests {
         let tmp = temp_dir("group-image");
         let root = tmp.join("media");
         let src = file(&tmp, "snes.png");
-        let g = create(&conn, &root, "SNES", "x {rom}", &MediaInput::Set { path: src }).unwrap();
+        let g = create(&conn, &root, "SNES", "x {rom}", P, &MediaInput::Set { path: src }).unwrap();
         let img = g.image_path.clone().unwrap();
         assert!(Path::new(&img).is_file());
         delete(&conn, &root, g.id).unwrap();
         assert!(!Path::new(&img).exists());
+    }
+
+    #[test]
+    fn orientation_defaults_to_portrait_and_can_change() {
+        let conn = open_in_memory().unwrap();
+        let root = Path::new("/nonexistent");
+        let g = add(&conn, "SNES");
+        assert_eq!(g.boxart_orientation, Orientation::Portrait);
+        let g = update(&conn, root, g.id, "SNES", "x {rom}", Orientation::Landscape, KEEP).unwrap();
+        assert_eq!(get(&conn, g.id).unwrap().boxart_orientation, Orientation::Landscape);
     }
 
     #[test]

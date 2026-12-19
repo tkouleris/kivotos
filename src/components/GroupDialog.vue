@@ -5,7 +5,7 @@ import { confirmDeleteGroup } from "../confirm";
 import MediaField from "./MediaField.vue";
 import { errorMessage } from "../api";
 import { useLibrary } from "../stores/library";
-import type { Group, MediaInput } from "../types";
+import type { Group, MediaInput, Orientation } from "../types";
 
 const props = defineProps<{ group: Group | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -14,13 +14,16 @@ const library = useLibrary();
 const name = ref(props.group?.name ?? "");
 const command = ref(props.group?.commandTemplate ?? "");
 const image = ref<MediaInput>({ action: "keep" });
+const orientation = ref<Orientation>(props.group?.boxartOrientation ?? "portrait");
 const error = ref<string | null>(null);
 const busy = ref(false);
 
 async function save() {
   busy.value = true;
   try {
-    await library.saveGroup(props.group?.id ?? null, name.value, command.value, image.value);
+    await library.saveGroup(
+      props.group?.id ?? null, name.value, command.value, orientation.value, image.value,
+    );
     emit("close");
   } catch (e) {
     error.value = errorMessage(e);
@@ -43,6 +46,23 @@ async function remove() {
             Name
             <input v-model="name" placeholder="Super Nintendo" autofocus />
           </label>
+          <div class="field">
+            <span>Boxart</span>
+            <div class="segmented" role="radiogroup" aria-label="Boxart shape">
+              <button
+                v-for="o in (['portrait', 'landscape'] as const)"
+                :key="o"
+                type="button"
+                role="radio"
+                :aria-checked="orientation === o"
+                :class="{ on: orientation === o }"
+                @click="orientation = o"
+              >
+                <span class="shape" :class="o" />
+                {{ o === "portrait" ? "Portrait" : "Landscape" }}
+              </button>
+            </div>
+          </div>
         </div>
         <MediaField v-model="image" label="Image" type="image" :current="group?.imagePath ?? null" />
       </div>
@@ -68,6 +88,49 @@ async function remove() {
 </template>
 
 <style scoped>
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.segmented {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.segmented button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 10px;
+}
+.segmented button.on {
+  background: var(--selected);
+  color: var(--text);
+}
+.shape {
+  display: inline-block;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+}
+.shape.portrait {
+  width: 10px;
+  height: 14px;
+}
+.shape.landscape {
+  width: 14px;
+  height: 10px;
+}
 .with-image {
   display: grid;
   grid-template-columns: 1fr 150px;

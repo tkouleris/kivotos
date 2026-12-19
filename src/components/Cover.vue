@@ -16,7 +16,7 @@ const groupArt = computed(() => mediaUrl(group.value?.imagePath ?? null));
 </script>
 
 <template>
-  <div class="cover" :class="{ placeholder: !art }">
+  <div class="cover" :class="{ placeholder: !art, landscape: group?.boxartOrientation === 'landscape' }">
     <img v-if="art" class="art" :src="art" alt="" loading="lazy" @error="broken = true" />
     <template v-else>
       <img v-if="groupArt" class="blur" :src="groupArt" alt="" />
@@ -37,6 +37,12 @@ const groupArt = computed(() => mediaUrl(group.value?.imagePath ?? null));
   overflow: hidden;
   background: #0d1015;
   container-type: inline-size;
+}
+.cover.landscape {
+  aspect-ratio: 4 / 3;
+}
+.landscape .name {
+  font-size: clamp(0.85rem, 8cqi, 1.8rem);
 }
 .art {
   width: 100%;

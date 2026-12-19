@@ -42,6 +42,9 @@ const MIGRATIONS: &[&str] = &[
         created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX idx_games_group ON games(group_id);",
+    // 2: boxart shape per group
+    "ALTER TABLE groups ADD COLUMN boxart_orientation TEXT NOT NULL DEFAULT 'portrait'
+        CHECK (boxart_orientation IN ('portrait', 'landscape'));",
 ];
 
 /// Open (or create) the database file and bring the schema up to date.

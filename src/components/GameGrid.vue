@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import Cover from "./Cover.vue";
 import { useLibrary } from "../stores/library";
 import type { Game } from "../types";
@@ -7,6 +7,13 @@ import type { Game } from "../types";
 const emit = defineEmits<{ add: []; edit: [game: Game] }>();
 const library = useLibrary();
 const grid = ref<HTMLElement>();
+
+/** Landscape covers get wider cards so they keep a similar size. */
+const cardWidth = computed(() =>
+  !library.searching && library.selectedGroup?.boxartOrientation === "landscape"
+    ? Math.round(library.cardSize * 1.4)
+    : library.cardSize,
+);
 
 defineExpose({
   /** Number of cards per row, for arrow-key movement. */
@@ -53,7 +60,7 @@ watch(
         ref="grid"
         :key="library.searching ? 'search' : library.selectedGroupId!"
         class="grid"
-        :style="{ '--card': library.cardSize + 'px' }"
+        :style="{ '--card': cardWidth + 'px' }"
       >
         <div
           v-for="g in library.visibleGames"

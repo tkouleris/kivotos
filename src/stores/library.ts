@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { api, errorMessage } from "../api";
-import type { Game, GameExited, GameMedia, Group, MediaInput } from "../types";
+import type { Game, GameExited, GameMedia, Group, MediaInput, Orientation } from "../types";
 
 export type SortKey = "name" | "lastPlayed" | "playCount";
 /** Sidebar rows: image and name, or a large image only. */
@@ -120,12 +120,13 @@ export const useLibrary = defineStore("library", () => {
   }
 
   async function saveGroup(
-    id: number | null, name: string, commandTemplate: string, image: MediaInput,
+    id: number | null, name: string, commandTemplate: string, orientation: Orientation,
+    image: MediaInput,
   ) {
     // Let the dialog show validation errors itself.
     const group = id == null
-      ? await api.createGroup(name, commandTemplate, image)
-      : await api.updateGroup(id, name, commandTemplate, image);
+      ? await api.createGroup(name, commandTemplate, orientation, image)
+      : await api.updateGroup(id, name, commandTemplate, orientation, image);
     selectedGroupId.value = group.id;
     await loadGroups();
   }

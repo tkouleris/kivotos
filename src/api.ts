@@ -1,12 +1,15 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import type { Game, GameMedia, Group, MediaInput } from "./types";
+import type { Game, GameMedia, Group, MediaInput, Orientation } from "./types";
 
 export const api = {
   listGroups: () => invoke<Group[]>("list_groups"),
-  createGroup: (name: string, commandTemplate: string, image: MediaInput) =>
-    invoke<Group>("create_group", { name, commandTemplate, image }),
-  updateGroup: (id: number, name: string, commandTemplate: string, image: MediaInput) =>
-    invoke<Group>("update_group", { id, name, commandTemplate, image }),
+  createGroup: (
+    name: string, commandTemplate: string, boxartOrientation: Orientation, image: MediaInput,
+  ) => invoke<Group>("create_group", { name, commandTemplate, boxartOrientation, image }),
+  updateGroup: (
+    id: number, name: string, commandTemplate: string, boxartOrientation: Orientation,
+    image: MediaInput,
+  ) => invoke<Group>("update_group", { id, name, commandTemplate, boxartOrientation, image }),
   deleteGroup: (id: number) => invoke<void>("delete_group", { id }),
   reorderGroups: (ids: number[]) => invoke<void>("reorder_groups", { ids }),
 
