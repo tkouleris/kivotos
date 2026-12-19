@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod error;
+mod gamepad;
 mod media;
 mod models;
 mod paths;
@@ -17,6 +18,9 @@ pub fn run() {
         .setup(|app| {
             let conn = db::open(&paths::db_path())?;
             app.manage(db::Db::new(conn));
+            app.manage(launcher::Running::default());
+            app.manage(gamepad::Connected::default());
+            gamepad::spawn(app.handle().clone());
             // Let the webview load copied images, and nothing else from disk.
             let media = paths::media_dir();
             std::fs::create_dir_all(&media)?;
@@ -37,6 +41,7 @@ pub fn run() {
             games::open_manual,
             launcher::launch_game,
             launcher::name_from_filename,
+            gamepad::gamepad_count,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

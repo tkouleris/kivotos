@@ -38,3 +38,8 @@ export interface GameMedia {
   cart: MediaInput;
   manual: MediaInput;
 }
+
+/** Payload of the `gamepad` event. */
+export type GamepadAction =
+  | "up" | "down" | "left" | "right"
+  | "play" | "back" | "manual" | "prevGroup" | "nextGroup";

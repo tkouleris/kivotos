@@ -37,6 +37,7 @@ export const useLibrary = defineStore("library", () => {
   const selectedGameId = ref<number | null>(null);
   const runningGameId = ref<number | null>(null);
   const error = ref<string | null>(null);
+  const gamepadCount = ref(0);
 
   const searchQuery = ref("");
   const searchResults = ref<Game[]>([]);
@@ -96,6 +97,15 @@ export const useLibrary = defineStore("library", () => {
     selectedGroupId.value = id;
     selectedGameId.value = null;
     await attempt(refreshGames);
+  }
+
+  /** Select the previous (-1) or next (+1) group, wrapping around. */
+  async function selectAdjacentGroup(delta: number) {
+    const n = groups.value.length;
+    if (!n) return;
+    const i = groups.value.findIndex((g) => g.id === selectedGroupId.value);
+    const next = groups.value[(((i < 0 ? 0 : i + delta) % n) + n) % n];
+    await selectGroup(next.id);
   }
 
   async function saveGroup(
@@ -168,14 +178,17 @@ export const useLibrary = defineStore("library", () => {
 
   async function init() {
     await listen<GameExited>("game-exited", (ev) => onGameExited(ev.payload));
+    await listen<number>("gamepad-count", (ev) => (gamepadCount.value = ev.payload));
+    gamepadCount.value = await api.gamepadCount().catch(() => 0);
     await attempt(loadGroups);
   }
 
   return {
+    gamepadCount,
     groups, games, selectedGroupId, selectedGameId, runningGameId, runningGame, error,
     searchQuery, sortKey, cardSize,
     searching, groupById, selectedGroup, visibleGames, selectedGame,
-    init, selectGroup, saveGroup, deleteGroup, reorderGroups,
+    init, selectGroup, selectAdjacentGroup, saveGroup, deleteGroup, reorderGroups,
     saveGame, deleteGame, openManual, launch,
   };
 });

@@ -2,7 +2,7 @@
 
 A desktop emulator frontend for Linux. Games are grouped by console. Each group has one emulator command, and each game is a ROM path plus a name, boxart, and optionally a cart image and a PDF manual.
 
-Used on a PC with mouse and keyboard (no gamepad or TV mode).
+Used on a PC with mouse and keyboard. A game controller can also browse the library and start games (see §6). There is no TV mode.
 
 ---
 
@@ -156,6 +156,7 @@ Images are shown in Vue with `convertFileSrc(path)` (enable the asset protocol i
 - **File pickers** (`tauri-plugin-dialog`) filtered by extension: ROMs, images (`png`, `jpg`, `webp`), `pdf`.
 - **Keyboard shortcuts:** `Enter` play, `Ctrl+F` search, arrow keys move in the grid, `Delete` remove (with confirmation).
 - **Window state** remembered between launches.
+- **Controller** (read in Rust with `gilrs`, because the system WebKitGTK has no Gamepad API): D-pad or left stick moves in the grid, `A` play, `B` back / clear search / close dialog, `Y` manual, `LB`/`RB` previous/next group. Ignored while a game is running or when Kivotos isn't the focused window.
 - Placeholder art when a game has no boxart (for example the group image, blurred, with the game name on it).
 
 ---

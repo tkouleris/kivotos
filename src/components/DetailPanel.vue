@@ -38,6 +38,9 @@ const running = computed(() => game.value != null && library.runningGameId === g
           <button @click="emit('edit', game)">Edit</button>
         </div>
         <p class="rom" :title="game.romPath">{{ game.romPath }}</p>
+        <p v-if="library.gamepadCount" class="pad-hint">
+          <b>A</b> Play · <b>Y</b> Manual · <b>B</b> Back · <b>LB</b>/<b>RB</b> Group
+        </p>
       </div>
       <p v-else class="empty">Select a game to see its details.</p>
     </Transition>
@@ -111,6 +114,21 @@ dd {
   color: var(--muted);
   overflow-wrap: anywhere;
   user-select: text;
+}
+.pad-hint {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.pad-hint b {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--border);
+  color: var(--text);
+  text-align: center;
+  font-size: 0.7rem;
 }
 .empty {
   color: var(--muted);

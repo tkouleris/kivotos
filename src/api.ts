@@ -19,6 +19,7 @@ export const api = {
   deleteGame: (id: number) => invoke<void>("delete_game", { id }),
 
   openManual: (id: number) => invoke<void>("open_manual", { id }),
+  gamepadCount: () => invoke<number>("gamepad_count"),
   launchGame: (id: number) => invoke<void>("launch_game", { id }),
   nameFromFilename: (path: string) => invoke<string>("name_from_filename", { path }),
 };

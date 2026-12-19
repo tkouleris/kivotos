@@ -27,6 +27,7 @@ shlex = "2.0.1"
 dirs = "7.0.0"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-window-state = "2.5.1"
+gilrs = "0.11.2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

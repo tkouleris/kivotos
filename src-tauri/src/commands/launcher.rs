@@ -5,7 +5,18 @@ use serde::Serialize;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
+
+/// Set while an emulator started by Kivotos is running.
+#[derive(Default)]
+pub struct Running(AtomicBool);
+
+impl Running {
+    pub fn is_running(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
 
 /// Payload of the `game-exited` event.
 #[derive(Clone, Serialize)]
@@ -81,7 +92,24 @@ pub fn name_from_filename(path: String) -> String {
 }
 
 #[tauri::command]
-pub fn launch_game(app: AppHandle, db: State<Db>, id: i64) -> AppResult<()> {
+pub fn launch_game(
+    app: AppHandle,
+    db: State<Db>,
+    running: State<Running>,
+    id: i64,
+) -> AppResult<()> {
+    if running.0.swap(true, Ordering::SeqCst) {
+        return Err(AppError::Launch("A game is already running.".into()));
+    }
+    let result = start(&app, &db, id);
+    if result.is_err() {
+        running.0.store(false, Ordering::SeqCst);
+    }
+    result
+}
+
+/// Starts the emulator and a thread that waits for it to exit.
+fn start(app: &AppHandle, db: &Db, id: i64) -> AppResult<()> {
     let (game, group) = {
         let conn = db.conn();
         let game = games::get(&conn, id)?;
@@ -111,8 +139,10 @@ pub fn launch_game(app: AppHandle, db: State<Db>, id: i64) -> AppResult<()> {
             _ => AppError::Launch(format!("Could not start {}: {e}", args[0])),
         })?;
 
+    let app = app.clone();
     std::thread::spawn(move || {
         let status = child.wait();
+        app.state::<Running>().0.store(false, Ordering::SeqCst);
         let (success, code) = match &status {
             Ok(s) => (s.success(), s.code()),
             Err(_) => (false, None),

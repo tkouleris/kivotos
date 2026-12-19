@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import GroupSidebar from "./components/GroupSidebar.vue";
 import TopBar from "./components/TopBar.vue";
 import GameGrid from "./components/GameGrid.vue";
@@ -8,7 +9,7 @@ import GroupDialog from "./components/GroupDialog.vue";
 import GameDialog from "./components/GameDialog.vue";
 import { confirmDeleteGame } from "./confirm";
 import { useLibrary } from "./stores/library";
-import type { Game, Group } from "./types";
+import type { Game, GamepadAction, Group } from "./types";
 
 const library = useLibrary();
 const topBar = ref<InstanceType<typeof TopBar>>();
@@ -80,11 +81,50 @@ function onKeyDown(e: KeyboardEvent) {
   e.preventDefault();
 }
 
-onMounted(() => {
+function onGamepad(action: GamepadAction) {
+  if (dialogOpen.value) {
+    if (action === "back") {
+      groupDialog.value = undefined;
+      gameDialog.value = undefined;
+    }
+    return;
+  }
+  const cols = gameGrid.value?.columns() ?? 1;
+  const game = library.selectedGame;
+  switch (action) {
+    case "up": moveSelection(-cols); break;
+    case "down": moveSelection(cols); break;
+    case "left": moveSelection(-1); break;
+    case "right": moveSelection(1); break;
+    case "play":
+      if (game) library.launch(game.id);
+      else moveSelection(0);
+      break;
+    case "manual":
+      if (game?.manualPdfPath) library.openManual(game.id);
+      break;
+    case "back":
+      if (library.searching) library.searchQuery = "";
+      (document.activeElement as HTMLElement | null)?.blur();
+      break;
+    case "prevGroup":
+    case "nextGroup":
+      library.selectAdjacentGroup(action === "prevGroup" ? -1 : 1).then(() => moveSelection(0));
+      break;
+  }
+}
+
+let unlistenGamepad: UnlistenFn | undefined;
+
+onMounted(async () => {
   window.addEventListener("keydown", onKeyDown);
-  library.init();
+  unlistenGamepad = await listen<GamepadAction>("gamepad", (ev) => onGamepad(ev.payload));
+  await library.init();
 });
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeyDown));
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeyDown);
+  unlistenGamepad?.();
+});
 </script>
 
 <template>
