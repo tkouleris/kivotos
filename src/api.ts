@@ -32,3 +32,19 @@ export function errorMessage(e: unknown): string {
 export function mediaUrl(path: string | null): string | null {
   return path ? convertFileSrc(path) : null;
 }
+
+/** "2 days ago" for a SQLite UTC timestamp ("YYYY-MM-DD HH:MM:SS"). */
+export function timeAgo(sqlite: string | null): string {
+  if (!sqlite) return "Never";
+  const then = new Date(sqlite.replace(" ", "T") + "Z").getTime();
+  const secs = Math.round((then - Date.now()) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31536000], ["month", 2592000], ["week", 604800],
+    ["day", 86400], ["hour", 3600], ["minute", 60],
+  ];
+  for (const [unit, size] of units) {
+    if (Math.abs(secs) >= size) return rtf.format(Math.round(secs / size), unit);
+  }
+  return "Just now";
+}

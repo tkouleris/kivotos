@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import Modal from "./Modal.vue";
+import { confirmDeleteGame } from "../confirm";
 import MediaField from "./MediaField.vue";
 import { api, errorMessage } from "../api";
 import { useLibrary } from "../stores/library";
@@ -42,14 +43,7 @@ async function save() {
 }
 
 async function remove() {
-  if (!props.game) return;
-  const ok = await ask(
-    `Remove "${props.game.name}" from the library? The ROM file on disk is not touched.`,
-    { title: "Remove game", kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" },
-  );
-  if (!ok) return;
-  await library.deleteGame(props.game.id);
-  emit("close");
+  if (props.game && (await confirmDeleteGame(props.game))) emit("close");
 }
 </script>
 

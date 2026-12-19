@@ -1,31 +1,123 @@
 <script setup lang="ts">
+import { computed, ref } from "vue";
+import ContextMenu, { type MenuItem } from "./ContextMenu.vue";
 import { mediaUrl } from "../api";
+import { confirmDeleteGroup } from "../confirm";
 import { useLibrary } from "../stores/library";
 import type { Group } from "../types";
 
 const emit = defineEmits<{ add: []; edit: [group: Group] }>();
 const library = useLibrary();
+
+// ---- Right-click menu ----
+
+const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
+
+function openMenu(e: MouseEvent, group: Group) {
+  menu.value = {
+    x: e.clientX,
+    y: e.clientY,
+    items: [
+      { label: "Edit name, image or command…", action: () => emit("edit", group) },
+      { label: "Delete group…", danger: true, action: () => confirmDeleteGroup(group) },
+    ],
+  };
+}
+
+// ---- Drag to reorder ----
+
+interface Drag {
+  id: number;
+  startY: number;
+  active: boolean;
+  /** Vertical midpoints of the items, measured when the drag starts. */
+  mids: number[];
+  order: number[];
+}
+
+const sidebar = ref<HTMLElement>();
+const drag = ref<Drag | null>(null);
+let suppressClick = false;
+
+const shown = computed(() =>
+  drag.value?.active
+    ? drag.value.order.flatMap((id) => library.groupById.get(id) ?? [])
+    : library.groups,
+);
+
+function onMouseDown(e: MouseEvent, group: Group) {
+  if (e.button !== 0) return;
+  drag.value = {
+    id: group.id,
+    startY: e.clientY,
+    active: false,
+    mids: [],
+    order: library.groups.map((g) => g.id),
+  };
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp, { once: true });
+}
+
+function onMouseMove(e: MouseEvent) {
+  const d = drag.value;
+  if (!d) return;
+  if (!d.active) {
+    if (Math.abs(e.clientY - d.startY) < 5) return;
+    d.active = true;
+    d.mids = [...(sidebar.value?.querySelectorAll("nav > .group") ?? [])].map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+  }
+  // Position among the other items = how many original midpoints lie above the cursor.
+  const others = library.groups.map((g) => g.id).filter((id) => id !== d.id);
+  const idx = d.mids.filter((m, i) => library.groups[i].id !== d.id && m < e.clientY).length;
+  others.splice(idx, 0, d.id);
+  d.order = others;
+}
+
+function onMouseUp() {
+  window.removeEventListener("mousemove", onMouseMove);
+  const d = drag.value;
+  drag.value = null;
+  if (!d?.active) return;
+  suppressClick = true;
+  setTimeout(() => (suppressClick = false));
+  const before = library.groups.map((g) => g.id);
+  if (d.order.some((id, i) => id !== before[i])) library.reorderGroups(d.order);
+}
+
+function onClick(group: Group) {
+  if (!suppressClick) library.selectGroup(group.id);
+}
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside ref="sidebar" class="sidebar">
     <h1 class="brand">Kivotos</h1>
-    <nav>
+    <TransitionGroup tag="nav" name="list" :class="{ dragging: drag?.active }">
       <button
-        v-for="g in library.groups"
+        v-for="g in shown"
         :key="g.id"
         class="group"
-        :class="{ active: g.id === library.selectedGroupId }"
-        :title="g.commandTemplate + '\n(right-click to edit)'"
-        @click="library.selectGroup(g.id)"
-        @contextmenu.prevent="emit('edit', g)"
+        :class="{
+          active: g.id === library.selectedGroupId && !library.searching,
+          lifted: drag?.active && drag.id === g.id,
+        }"
+        :title="g.commandTemplate"
+        @mousedown="onMouseDown($event, g)"
+        @click="onClick(g)"
+        @contextmenu.prevent="openMenu($event, g)"
       >
-        <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" />
+        <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" draggable="false" />
         <span v-else class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
         <span class="label">{{ g.name }}</span>
       </button>
-    </nav>
+    </TransitionGroup>
     <button class="add" @click="emit('add')">+ Add group</button>
+    <p v-if="library.groups.length > 1" class="tip">Drag to reorder · right-click to edit</p>
+
+    <ContextMenu v-if="menu" v-bind="menu" @close="menu = null" />
   </aside>
 </template>
 
@@ -50,6 +142,9 @@ nav {
   flex-direction: column;
   gap: 2px;
 }
+nav.dragging {
+  cursor: grabbing;
+}
 .group {
   display: flex;
   align-items: center;
@@ -59,12 +154,23 @@ nav {
   border: none;
   background: transparent;
   text-align: left;
+  transition: background 0.15s;
 }
 .group:hover {
   background: var(--hover);
+  filter: none;
 }
 .group.active {
   background: var(--selected);
+}
+.group.lifted {
+  background: var(--selected);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  position: relative;
+  z-index: 1;
+}
+.list-move {
+  transition: transform 0.18s ease;
 }
 .icon {
   flex: none;
@@ -90,5 +196,10 @@ img.icon {
   margin-top: 8px;
   border-style: dashed;
   background: transparent;
+}
+.tip {
+  margin: 4px 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 </style>

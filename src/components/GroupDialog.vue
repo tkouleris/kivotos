@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { ask } from "@tauri-apps/plugin-dialog";
 import Modal from "./Modal.vue";
+import { confirmDeleteGroup } from "../confirm";
 import MediaField from "./MediaField.vue";
 import { errorMessage } from "../api";
 import { useLibrary } from "../stores/library";
@@ -30,14 +30,7 @@ async function save() {
 }
 
 async function remove() {
-  if (!props.group) return;
-  const ok = await ask(
-    `Delete "${props.group.name}" and all of its games? ROM files on disk are not touched.`,
-    { title: "Delete group", kind: "warning", okLabel: "Delete", cancelLabel: "Cancel" },
-  );
-  if (!ok) return;
-  await library.deleteGroup(props.group.id);
-  emit("close");
+  if (props.group && (await confirmDeleteGroup(props.group))) emit("close");
 }
 </script>
 
