@@ -29,13 +29,31 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "deb",
+      "appimage"
+    ],
     "icon": [
       "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
-  }
+    ],
+    "category": "Game",
+    "shortDescription": "An ark for your retro games",
+    "longDescription": "Kivotos is a desktop emulator frontend for Linux. Group your games by console, give each group an emulator command, and launch games with boxart, cart images and PDF manuals at hand. Works with mouse, keyboard or a game controller.",
+    "publisher": "Thodoris Kouleris",
+    "copyright": "© 2026 Thodoris Kouleris",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libudev1"
+        ]
+      }
+    }
+  },
+  "mainBinaryName": "kivotos"
 }
