@@ -94,33 +94,12 @@ function onClick(group: Group) {
 
 <template>
   <aside ref="sidebar" class="sidebar">
-    <header class="head">
-      <h1 class="brand">Kivotos</h1>
-      <div class="mode" role="radiogroup" aria-label="Sidebar style">
-        <button
-          role="radio"
-          :aria-checked="library.sidebarMode === 'full'"
-          :class="{ on: library.sidebarMode === 'full' }"
-          title="Image and name"
-          @click="library.sidebarMode = 'full'"
-        >
-          <svg viewBox="0 0 16 16"><rect x="1" y="3" width="5" height="4" rx="1" /><rect x="8" y="4.5" width="7" height="1.5" rx=".75" /><rect x="1" y="9" width="5" height="4" rx="1" /><rect x="8" y="10.5" width="7" height="1.5" rx=".75" /></svg>
-        </button>
-        <button
-          role="radio"
-          :aria-checked="library.sidebarMode === 'image'"
-          :class="{ on: library.sidebarMode === 'image' }"
-          title="Image only"
-          @click="library.sidebarMode = 'image'"
-        >
-          <svg viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="5" rx="1" /><rect x="1" y="9" width="14" height="5" rx="1" /></svg>
-        </button>
-      </div>
-    </header>
+    <h1 class="brand">Kivotos</h1>
     <TransitionGroup
       tag="nav"
       name="list"
       :class="{ dragging: drag?.active, 'image-only': library.sidebarMode === 'image' }"
+      :style="{ '--img': library.sidebarLayout.image + 'px' }"
     >
       <button
         v-for="g in shown"
@@ -149,6 +128,38 @@ function onClick(group: Group) {
     <button class="add" @click="emit('add')">+ Add group</button>
     <p v-if="library.groups.length > 1" class="tip">Drag to reorder · right-click to edit</p>
 
+    <footer class="foot">
+      <div class="mode" role="radiogroup" aria-label="Sidebar style">
+        <button
+          role="radio"
+          :aria-checked="library.sidebarMode === 'full'"
+          :class="{ on: library.sidebarMode === 'full' }"
+          title="Image and name"
+          @click="library.sidebarMode = 'full'"
+        >
+          <svg viewBox="0 0 16 16"><rect x="1" y="3" width="5" height="4" rx="1" /><rect x="8" y="4.5" width="7" height="1.5" rx=".75" /><rect x="1" y="9" width="5" height="4" rx="1" /><rect x="8" y="10.5" width="7" height="1.5" rx=".75" /></svg>
+        </button>
+        <button
+          role="radio"
+          :aria-checked="library.sidebarMode === 'image'"
+          :class="{ on: library.sidebarMode === 'image' }"
+          title="Image only"
+          @click="library.sidebarMode = 'image'"
+        >
+          <svg viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="5" rx="1" /><rect x="1" y="9" width="14" height="5" rx="1" /></svg>
+        </button>
+      </div>
+      <input
+        v-model.number="library.sidebarSize"
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        title="Image size"
+        aria-label="Group image size"
+      />
+    </footer>
+
     <ContextMenu v-if="menu" v-bind="menu" @close="menu = null" />
   </aside>
 </template>
@@ -163,17 +174,33 @@ function onClick(group: Group) {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 2px 12px 6px;
-}
 .brand {
   font-size: 1.15rem;
   letter-spacing: 0.08em;
-  margin: 0;
+  margin: 0 6px 12px;
   color: var(--accent);
+}
+.foot {
+  position: sticky;
+  bottom: -16px;
+  margin: auto -12px -16px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.foot input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+}
+.foot input[type="range"]:focus {
+  outline: none;
 }
 .mode {
   display: flex;
@@ -208,7 +235,7 @@ nav.image-only .group {
 }
 .banner {
   width: 100%;
-  height: 64px;
+  height: var(--img);
   border-radius: 6px;
 }
 img.banner {
@@ -261,12 +288,12 @@ nav.dragging {
 }
 .icon {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--img);
+  height: var(--img);
   border-radius: 6px;
   display: grid;
   place-items: center;
-  font-size: 0.75rem;
+  font-size: calc(var(--img) * 0.36);
   font-weight: 700;
   background: var(--border);
 }

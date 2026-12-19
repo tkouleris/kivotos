@@ -46,6 +46,18 @@ export const useLibrary = defineStore("library", () => {
   const sortKey = stored<SortKey>("kivotos.sort", "name");
   const cardSize = stored<number>("kivotos.cardSize", 170);
   const sidebarMode = stored<SidebarMode>("kivotos.sidebarMode", "full");
+  /** Sidebar image size, 0 (smallest) to 100 (largest). */
+  const sidebarSize = stored<number>("kivotos.sidebarSize", 30);
+
+  /** Sidebar width and group image size in px, from the mode and size. */
+  const sidebarLayout = computed(() => {
+    const t = Math.min(100, Math.max(0, sidebarSize.value)) / 100;
+    if (sidebarMode.value === "image") {
+      return { width: Math.round(230 + t * 170), image: Math.round(56 + t * 104) };
+    }
+    const icon = Math.round(32 + t * 64);
+    return { width: 198 + icon, image: icon };
+  });
 
   const searching = computed(() => searchQuery.value.trim() !== "");
   const groupById = computed(() => new Map(groups.value.map((g) => [g.id, g])));
@@ -189,7 +201,7 @@ export const useLibrary = defineStore("library", () => {
   return {
     gamepadCount,
     groups, games, selectedGroupId, selectedGameId, runningGameId, runningGame, error,
-    searchQuery, sortKey, cardSize, sidebarMode,
+    searchQuery, sortKey, cardSize, sidebarMode, sidebarSize, sidebarLayout,
     searching, groupById, selectedGroup, visibleGames, selectedGame,
     init, selectGroup, selectAdjacentGroup, saveGroup, deleteGroup, reorderGroups,
     saveGame, deleteGame, openManual, launch,

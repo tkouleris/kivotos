@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :style="{ gridTemplateColumns: `${library.sidebarLayout.width}px 1fr` }">
     <GroupSidebar @add="groupDialog = null" @edit="groupDialog = $event" />
     <div class="content">
       <TopBar ref="topBar" />
