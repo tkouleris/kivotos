@@ -38,9 +38,7 @@
       "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.png"
     ],
     "category": "Game",
     "shortDescription": "An ark for your retro games",
@@ -53,7 +51,9 @@
           "libudev1"
         ]
       }
-    }
+    },
+    "license": "GPL-3.0-only",
+    "licenseFile": "../LICENSE"
   },
   "mainBinaryName": "kivotos"
 }
