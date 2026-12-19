@@ -4,7 +4,7 @@ mod error;
 mod models;
 mod paths;
 
-use commands::{games, groups};
+use commands::{games, groups, launcher};
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,6 +29,8 @@ pub fn run() {
             games::create_game,
             games::update_game,
             games::delete_game,
+            launcher::launch_game,
+            launcher::name_from_filename,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
