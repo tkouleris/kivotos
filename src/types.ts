@@ -26,3 +26,15 @@ export interface GameExited {
   success: boolean;
   code: number | null;
 }
+
+/** What to do with one media field (image or manual) when saving. */
+export type MediaInput =
+  | { action: "keep" }
+  | { action: "clear" }
+  | { action: "set"; path: string };
+
+export interface GameMedia {
+  boxart: MediaInput;
+  cart: MediaInput;
+  manual: MediaInput;
+}

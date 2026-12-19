@@ -1,7 +1,10 @@
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::models::Group;
+use crate::media::{Kind, MediaInput, MediaTxn};
+use crate::paths::media_dir;
 use rusqlite::{params, Connection, OptionalExtension, Row};
+use std::path::Path;
 use tauri::State;
 
 const COLUMNS: &str = "id, name, command_template, image_path, sort_order, created_at";
@@ -55,31 +58,61 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Group>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn create(conn: &Connection, name: &str, command_template: &str) -> AppResult<Group> {
+pub fn create(
+    conn: &Connection,
+    root: &Path,
+    name: &str,
+    command_template: &str,
+    image: &MediaInput,
+) -> AppResult<Group> {
     let (name, template) = validate(name, command_template)?;
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "INSERT INTO groups (name, command_template, sort_order)
          VALUES (?1, ?2, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM groups))",
         params![name, template],
     )?;
-    get(conn, conn.last_insert_rowid())
-}
-
-pub fn update(conn: &Connection, id: i64, name: &str, command_template: &str) -> AppResult<Group> {
-    let (name, template) = validate(name, command_template)?;
-    let changed = conn.execute(
-        "UPDATE groups SET name = ?1, command_template = ?2 WHERE id = ?3",
-        params![name, template, id],
-    )?;
-    if changed == 0 {
-        return Err(AppError::NotFound(format!("Group {id} not found.")));
-    }
+    let id = tx.last_insert_rowid();
+    let mut media = MediaTxn::new(root);
+    let image_path = media.apply(Kind::GroupImage, id, None, image)?;
+    tx.execute("UPDATE groups SET image_path = ?1 WHERE id = ?2", params![image_path, id])?;
+    tx.commit()?;
+    media.commit();
     get(conn, id)
 }
 
-/// Deletes the group and, through ON DELETE CASCADE, all of its games.
-pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
+pub fn update(
+    conn: &Connection,
+    root: &Path,
+    id: i64,
+    name: &str,
+    command_template: &str,
+    image: &MediaInput,
+) -> AppResult<Group> {
+    let (name, template) = validate(name, command_template)?;
+    let current = get(conn, id)?;
+    let mut media = MediaTxn::new(root);
+    let image_path = media.apply(Kind::GroupImage, id, current.image_path, image)?;
+    conn.execute(
+        "UPDATE groups SET name = ?1, command_template = ?2, image_path = ?3 WHERE id = ?4",
+        params![name, template, image_path, id],
+    )?;
+    media.commit();
+    get(conn, id)
+}
+
+/// Deletes the group and, through ON DELETE CASCADE, all of its games,
+/// along with their copied media.
+pub fn delete(conn: &Connection, root: &Path, id: i64) -> AppResult<()> {
+    let mut media = MediaTxn::new(root);
+    media.discard(get(conn, id)?.image_path);
+    for game in crate::commands::games::list(conn, id)? {
+        media.discard(game.boxart_path);
+        media.discard(game.cart_image_path);
+        media.discard(game.manual_pdf_path);
+    }
     conn.execute("DELETE FROM groups WHERE id = ?1", [id])?;
+    media.commit();
     Ok(())
 }
 
@@ -104,8 +137,13 @@ pub fn list_groups(db: State<Db>) -> AppResult<Vec<Group>> {
 }
 
 #[tauri::command]
-pub fn create_group(db: State<Db>, name: String, command_template: String) -> AppResult<Group> {
-    create(&db.conn(), &name, &command_template)
+pub fn create_group(
+    db: State<Db>,
+    name: String,
+    command_template: String,
+    image: MediaInput,
+) -> AppResult<Group> {
+    create(&db.conn(), &media_dir(), &name, &command_template, &image)
 }
 
 #[tauri::command]
@@ -114,13 +152,14 @@ pub fn update_group(
     id: i64,
     name: String,
     command_template: String,
+    image: MediaInput,
 ) -> AppResult<Group> {
-    update(&db.conn(), id, &name, &command_template)
+    update(&db.conn(), &media_dir(), id, &name, &command_template, &image)
 }
 
 #[tauri::command]
 pub fn delete_group(db: State<Db>, id: i64) -> AppResult<()> {
-    delete(&db.conn(), id)
+    delete(&db.conn(), &media_dir(), id)
 }
 
 #[tauri::command]
@@ -132,37 +171,67 @@ pub fn reorder_groups(db: State<Db>, ids: Vec<i64>) -> AppResult<()> {
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
+    use crate::media::test_util::{file, temp_dir};
+
+    const KEEP: &MediaInput = &MediaInput::Keep;
+
+    pub fn add(conn: &Connection, name: &str) -> Group {
+        create(conn, Path::new("/nonexistent"), name, "x {rom}", KEEP).unwrap()
+    }
 
     #[test]
     fn create_list_update_delete() {
         let conn = open_in_memory().unwrap();
-        let a = create(&conn, " SNES ", "mednafen {rom}").unwrap();
-        let b = create(&conn, "PS1", "duckstation-qt {rom}").unwrap();
+        let root = Path::new("/nonexistent");
+        let a = create(&conn, root, " SNES ", "mednafen {rom}", KEEP).unwrap();
+        let b = add(&conn, "PS1");
         assert_eq!(a.name, "SNES");
         assert_eq!((a.sort_order, b.sort_order), (0, 1));
 
-        let a = update(&conn, a.id, "Super Nintendo", "snes9x {rom}").unwrap();
+        let a = update(&conn, root, a.id, "Super Nintendo", "snes9x {rom}", KEEP).unwrap();
         assert_eq!(a.command_template, "snes9x {rom}");
 
-        delete(&conn, b.id).unwrap();
+        delete(&conn, root, b.id).unwrap();
         assert_eq!(list(&conn).unwrap(), vec![a]);
     }
 
     #[test]
     fn rejects_bad_input() {
         let conn = open_in_memory().unwrap();
-        assert!(create(&conn, "", "x {rom}").is_err());
-        assert!(create(&conn, "SNES", "mednafen").is_err());
-        assert!(create(&conn, "SNES", "mednafen '{rom}").is_err());
-        assert!(update(&conn, 99, "SNES", "x {rom}").is_err());
+        let root = Path::new("/nonexistent");
+        assert!(create(&conn, root, "", "x {rom}", KEEP).is_err());
+        assert!(create(&conn, root, "SNES", "mednafen", KEEP).is_err());
+        assert!(create(&conn, root, "SNES", "mednafen '{rom}", KEEP).is_err());
+        assert!(update(&conn, root, 99, "SNES", "x {rom}", KEEP).is_err());
+    }
+
+    #[test]
+    fn failed_image_import_creates_nothing() {
+        let conn = open_in_memory().unwrap();
+        let bad = MediaInput::Set { path: "/missing.png".into() };
+        assert!(create(&conn, Path::new("/nonexistent"), "SNES", "x {rom}", &bad).is_err());
+        assert!(list(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn image_is_copied_and_removed_with_group() {
+        let conn = open_in_memory().unwrap();
+        let tmp = temp_dir("group-image");
+        let root = tmp.join("media");
+        let src = file(&tmp, "snes.png");
+        let g = create(&conn, &root, "SNES", "x {rom}", &MediaInput::Set { path: src }).unwrap();
+        let img = g.image_path.clone().unwrap();
+        assert!(Path::new(&img).is_file());
+        delete(&conn, &root, g.id).unwrap();
+        assert!(!Path::new(&img).exists());
     }
 
     #[test]
     fn reorder_changes_list_order() {
         let mut conn = open_in_memory().unwrap();
-        let a = create(&conn, "A", "x {rom}").unwrap();
-        let b = create(&conn, "B", "x {rom}").unwrap();
-        let c = create(&conn, "C", "x {rom}").unwrap();
+        let a = add(&conn, "A");
+        let b = add(&conn, "B");
+        let c = add(&conn, "C");
         reorder(&mut conn, &[c.id, a.id, b.id]).unwrap();
         let names: Vec<_> = list(&conn).unwrap().into_iter().map(|g| g.name).collect();
         assert_eq!(names, ["C", "A", "B"]);

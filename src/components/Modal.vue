@@ -22,7 +22,9 @@ const emit = defineEmits<{ close: [] }>();
   z-index: 10;
 }
 .modal {
-  width: min(560px, calc(100vw - 48px));
+  width: min(620px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;

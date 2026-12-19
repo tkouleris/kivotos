@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { api, errorMessage } from "../api";
-import type { Game, GameExited, Group } from "../types";
+import type { Game, GameExited, GameMedia, Group, MediaInput } from "../types";
 
 export const useLibrary = defineStore("library", () => {
   const groups = ref<Group[]>([]);
@@ -51,11 +51,13 @@ export const useLibrary = defineStore("library", () => {
     await attempt(loadGames);
   }
 
-  async function saveGroup(id: number | null, name: string, commandTemplate: string) {
+  async function saveGroup(
+    id: number | null, name: string, commandTemplate: string, image: MediaInput,
+  ) {
     // Let the dialog show validation errors itself.
     const group = id == null
-      ? await api.createGroup(name, commandTemplate)
-      : await api.updateGroup(id, name, commandTemplate);
+      ? await api.createGroup(name, commandTemplate, image)
+      : await api.updateGroup(id, name, commandTemplate, image);
     selectedGroupId.value = group.id;
     await loadGroups();
   }
@@ -67,10 +69,12 @@ export const useLibrary = defineStore("library", () => {
     });
   }
 
-  async function saveGame(id: number | null, groupId: number, name: string, romPath: string) {
+  async function saveGame(
+    id: number | null, groupId: number, name: string, romPath: string, media: GameMedia,
+  ) {
     const game = id == null
-      ? await api.createGame(groupId, name, romPath)
-      : await api.updateGame(id, groupId, name, romPath);
+      ? await api.createGame(groupId, name, romPath, media)
+      : await api.updateGame(id, groupId, name, romPath, media);
     await loadGames();
     if (game.groupId === selectedGroupId.value) selectedGameId.value = game.id;
   }
@@ -80,6 +84,10 @@ export const useLibrary = defineStore("library", () => {
       await api.deleteGame(id);
       await loadGames();
     });
+  }
+
+  async function openManual(id: number) {
+    await attempt(() => api.openManual(id));
   }
 
   async function launch(id: number) {
@@ -108,6 +116,6 @@ export const useLibrary = defineStore("library", () => {
   return {
     groups, games, selectedGroupId, selectedGameId, runningGameId, error,
     selectedGroup, runningGame,
-    init, selectGroup, saveGroup, deleteGroup, saveGame, deleteGame, launch,
+    init, selectGroup, saveGroup, deleteGroup, saveGame, deleteGame, openManual, launch,
   };
 });

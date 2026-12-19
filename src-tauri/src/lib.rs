@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod error;
+mod media;
 mod models;
 mod paths;
 
@@ -16,6 +17,10 @@ pub fn run() {
         .setup(|app| {
             let conn = db::open(&paths::db_path())?;
             app.manage(db::Db::new(conn));
+            // Let the webview load copied images, and nothing else from disk.
+            let media = paths::media_dir();
+            std::fs::create_dir_all(&media)?;
+            app.asset_protocol_scope().allow_directory(&media, true)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -29,6 +34,7 @@ pub fn run() {
             games::create_game,
             games::update_game,
             games::delete_game,
+            games::open_manual,
             launcher::launch_game,
             launcher::name_from_filename,
         ])

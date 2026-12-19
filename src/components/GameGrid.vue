@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mediaUrl } from "../api";
 import { useLibrary } from "../stores/library";
 import type { Game } from "../types";
 
@@ -33,10 +34,12 @@ const library = useLibrary();
         @dblclick="library.launch(g.id)"
         @keydown.enter="library.launch(g.id)"
       >
-        <div class="cover">
-          <span>{{ g.name }}</span>
+        <div class="cover" :class="{ art: g.boxartPath }">
+          <img v-if="g.boxartPath" :src="mediaUrl(g.boxartPath)!" alt="" loading="lazy" />
+          <span v-else>{{ g.name }}</span>
           <div class="hover-actions">
             <button class="primary" title="Play" @click.stop="library.launch(g.id)">▶ Play</button>
+            <button v-if="g.manualPdfPath" title="Open manual" @click.stop="library.openManual(g.id)">Manual</button>
             <button title="Edit" @click.stop="emit('edit', g)">Edit</button>
           </div>
         </div>
@@ -96,6 +99,15 @@ const library = useLibrary();
   overflow: hidden;
   transition: border-color 0.15s, transform 0.15s;
 }
+.cover.art {
+  padding: 0;
+  background: #0d1015;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .card:hover .cover {
   transform: translateY(-2px);
 }
@@ -110,12 +122,17 @@ const library = useLibrary();
   position: absolute;
   inset: auto 0 0 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: center;
   padding: 10px;
   background: linear-gradient(transparent, rgb(0 0 0 / 0.7));
   opacity: 0;
   transition: opacity 0.15s;
+}
+.hover-actions button {
+  padding: 4px 10px;
+  font-size: 0.85rem;
 }
 .card:hover .hover-actions {
   opacity: 1;

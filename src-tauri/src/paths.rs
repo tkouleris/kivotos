@@ -15,3 +15,8 @@ pub fn db_path() -> PathBuf {
 pub fn home_dir() -> PathBuf {
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
 }
+
+/// `~/.local/share/kivotos/media/`
+pub fn media_dir() -> PathBuf {
+    data_dir().join("media")
+}

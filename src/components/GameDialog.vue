@@ -2,9 +2,10 @@
 import { ref } from "vue";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import Modal from "./Modal.vue";
+import MediaField from "./MediaField.vue";
 import { api, errorMessage } from "../api";
 import { useLibrary } from "../stores/library";
-import type { Game } from "../types";
+import type { Game, GameMedia } from "../types";
 
 const props = defineProps<{ game: Game | null; groupId: number }>();
 const emit = defineEmits<{ close: [] }>();
@@ -13,6 +14,11 @@ const library = useLibrary();
 const name = ref(props.game?.name ?? "");
 const romPath = ref(props.game?.romPath ?? "");
 const groupId = ref(props.game?.groupId ?? props.groupId);
+const media = ref<GameMedia>({
+  boxart: { action: "keep" },
+  cart: { action: "keep" },
+  manual: { action: "keep" },
+});
 const error = ref<string | null>(null);
 const busy = ref(false);
 
@@ -26,7 +32,7 @@ async function pickRom() {
 async function save() {
   busy.value = true;
   try {
-    await library.saveGame(props.game?.id ?? null, groupId.value, name.value, romPath.value);
+    await library.saveGame(props.game?.id ?? null, groupId.value, name.value, romPath.value, media.value);
     emit("close");
   } catch (e) {
     error.value = errorMessage(e);
@@ -67,6 +73,11 @@ async function remove() {
           <option v-for="g in library.groups" :key="g.id" :value="g.id">{{ g.name }}</option>
         </select>
       </label>
+      <div class="media">
+        <MediaField v-model="media.boxart" label="Boxart" type="image" :current="game?.boxartPath ?? null" />
+        <MediaField v-model="media.cart" label="Cart" type="image" :current="game?.cartImagePath ?? null" />
+        <MediaField v-model="media.manual" label="Manual" type="pdf" :current="game?.manualPdfPath ?? null" />
+      </div>
       <p v-if="error" class="form-error">{{ error }}</p>
       <div class="actions">
         <button v-if="game" type="button" class="danger" @click="remove">Remove</button>
@@ -77,3 +88,12 @@ async function remove() {
     </form>
   </Modal>
 </template>
+
+<style scoped>
+.media {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+</style>

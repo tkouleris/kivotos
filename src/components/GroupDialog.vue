@@ -2,9 +2,10 @@
 import { ref } from "vue";
 import { ask } from "@tauri-apps/plugin-dialog";
 import Modal from "./Modal.vue";
+import MediaField from "./MediaField.vue";
 import { errorMessage } from "../api";
 import { useLibrary } from "../stores/library";
-import type { Group } from "../types";
+import type { Group, MediaInput } from "../types";
 
 const props = defineProps<{ group: Group | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -12,13 +13,14 @@ const library = useLibrary();
 
 const name = ref(props.group?.name ?? "");
 const command = ref(props.group?.commandTemplate ?? "");
+const image = ref<MediaInput>({ action: "keep" });
 const error = ref<string | null>(null);
 const busy = ref(false);
 
 async function save() {
   busy.value = true;
   try {
-    await library.saveGroup(props.group?.id ?? null, name.value, command.value);
+    await library.saveGroup(props.group?.id ?? null, name.value, command.value, image.value);
     emit("close");
   } catch (e) {
     error.value = errorMessage(e);
@@ -42,10 +44,15 @@ async function remove() {
 <template>
   <Modal :title="group ? 'Edit group' : 'Add group'" @close="emit('close')">
     <form @submit.prevent="save">
-      <label>
-        Name
-        <input v-model="name" placeholder="Super Nintendo" autofocus />
-      </label>
+      <div class="with-image">
+        <div class="fields">
+          <label>
+            Name
+            <input v-model="name" placeholder="Super Nintendo" autofocus />
+          </label>
+        </div>
+        <MediaField v-model="image" label="Image" type="image" :current="group?.imagePath ?? null" />
+      </div>
       <label>
         Emulator command
         <input v-model="command" class="mono" placeholder="mednafen {rom}" spellcheck="false" />
@@ -66,3 +73,12 @@ async function remove() {
     </form>
   </Modal>
 </template>
+
+<style scoped>
+.with-image {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+</style>

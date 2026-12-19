@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mediaUrl } from "../api";
 import { useLibrary } from "../stores/library";
 import type { Group } from "../types";
 
@@ -19,7 +20,8 @@ const library = useLibrary();
         @click="library.selectGroup(g.id)"
         @contextmenu.prevent="emit('edit', g)"
       >
-        <span class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
+        <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" />
+        <span v-else class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
         <span class="label">{{ g.name }}</span>
       </button>
     </nav>
@@ -74,6 +76,10 @@ nav {
   font-size: 0.75rem;
   font-weight: 700;
   background: var(--border);
+}
+img.icon {
+  object-fit: contain;
+  background: transparent;
 }
 .label {
   overflow: hidden;
