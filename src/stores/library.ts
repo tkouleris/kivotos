@@ -5,6 +5,8 @@ import { api, errorMessage } from "../api";
 import type { Game, GameExited, GameMedia, Group, MediaInput } from "../types";
 
 export type SortKey = "name" | "lastPlayed" | "playCount";
+/** Sidebar rows: image and name, or a large image only. */
+export type SidebarMode = "full" | "image";
 
 const byName = (a: Game, b: Game) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
@@ -43,6 +45,7 @@ export const useLibrary = defineStore("library", () => {
   const searchResults = ref<Game[]>([]);
   const sortKey = stored<SortKey>("kivotos.sort", "name");
   const cardSize = stored<number>("kivotos.cardSize", 170);
+  const sidebarMode = stored<SidebarMode>("kivotos.sidebarMode", "full");
 
   const searching = computed(() => searchQuery.value.trim() !== "");
   const groupById = computed(() => new Map(groups.value.map((g) => [g.id, g])));
@@ -186,7 +189,7 @@ export const useLibrary = defineStore("library", () => {
   return {
     gamepadCount,
     groups, games, selectedGroupId, selectedGameId, runningGameId, runningGame, error,
-    searchQuery, sortKey, cardSize,
+    searchQuery, sortKey, cardSize, sidebarMode,
     searching, groupById, selectedGroup, visibleGames, selectedGame,
     init, selectGroup, selectAdjacentGroup, saveGroup, deleteGroup, reorderGroups,
     saveGame, deleteGame, openManual, launch,

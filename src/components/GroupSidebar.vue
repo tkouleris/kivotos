@@ -94,8 +94,34 @@ function onClick(group: Group) {
 
 <template>
   <aside ref="sidebar" class="sidebar">
-    <h1 class="brand">Kivotos</h1>
-    <TransitionGroup tag="nav" name="list" :class="{ dragging: drag?.active }">
+    <header class="head">
+      <h1 class="brand">Kivotos</h1>
+      <div class="mode" role="radiogroup" aria-label="Sidebar style">
+        <button
+          role="radio"
+          :aria-checked="library.sidebarMode === 'full'"
+          :class="{ on: library.sidebarMode === 'full' }"
+          title="Image and name"
+          @click="library.sidebarMode = 'full'"
+        >
+          <svg viewBox="0 0 16 16"><rect x="1" y="3" width="5" height="4" rx="1" /><rect x="8" y="4.5" width="7" height="1.5" rx=".75" /><rect x="1" y="9" width="5" height="4" rx="1" /><rect x="8" y="10.5" width="7" height="1.5" rx=".75" /></svg>
+        </button>
+        <button
+          role="radio"
+          :aria-checked="library.sidebarMode === 'image'"
+          :class="{ on: library.sidebarMode === 'image' }"
+          title="Image only"
+          @click="library.sidebarMode = 'image'"
+        >
+          <svg viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="5" rx="1" /><rect x="1" y="9" width="14" height="5" rx="1" /></svg>
+        </button>
+      </div>
+    </header>
+    <TransitionGroup
+      tag="nav"
+      name="list"
+      :class="{ dragging: drag?.active, 'image-only': library.sidebarMode === 'image' }"
+    >
       <button
         v-for="g in shown"
         :key="g.id"
@@ -104,14 +130,20 @@ function onClick(group: Group) {
           active: g.id === library.selectedGroupId && !library.searching,
           lifted: drag?.active && drag.id === g.id,
         }"
-        :title="g.commandTemplate"
+        :title="`${g.name}\n${g.commandTemplate}`"
         @mousedown="onMouseDown($event, g)"
         @click="onClick(g)"
         @contextmenu.prevent="openMenu($event, g)"
       >
-        <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" draggable="false" />
-        <span v-else class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
-        <span class="label">{{ g.name }}</span>
+        <template v-if="library.sidebarMode === 'image'">
+          <img v-if="g.imagePath" class="banner" :src="mediaUrl(g.imagePath)!" :alt="g.name" draggable="false" />
+          <span v-else class="banner text">{{ g.name }}</span>
+        </template>
+        <template v-else>
+          <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" draggable="false" />
+          <span v-else class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
+          <span class="label">{{ g.name }}</span>
+        </template>
       </button>
     </TransitionGroup>
     <button class="add" @click="emit('add')">+ Add group</button>
@@ -131,11 +163,66 @@ function onClick(group: Group) {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 12px 6px;
+}
 .brand {
   font-size: 1.15rem;
   letter-spacing: 0.08em;
-  margin: 0 6px 12px;
+  margin: 0;
   color: var(--accent);
+}
+.mode {
+  display: flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.mode button {
+  display: grid;
+  place-items: center;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+.mode button.on {
+  background: var(--selected);
+  color: var(--text);
+}
+.mode svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+nav.image-only {
+  gap: 6px;
+}
+nav.image-only .group {
+  padding: 6px;
+}
+.banner {
+  width: 100%;
+  height: 64px;
+  border-radius: 6px;
+}
+img.banner {
+  object-fit: contain;
+}
+.banner.text {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  background: var(--border);
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  line-height: 1.2;
 }
 nav {
   display: flex;
