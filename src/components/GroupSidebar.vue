@@ -114,15 +114,11 @@ function onClick(group: Group) {
         @click="onClick(g)"
         @contextmenu.prevent="openMenu($event, g)"
       >
-        <template v-if="library.sidebarMode === 'image'">
-          <img v-if="g.imagePath" class="banner" :src="mediaUrl(g.imagePath)!" :alt="g.name" draggable="false" />
-          <span v-else class="banner text">{{ g.name }}</span>
-        </template>
-        <template v-else>
-          <img v-if="g.imagePath" class="icon" :src="mediaUrl(g.imagePath)!" alt="" draggable="false" />
-          <span v-else class="icon">{{ g.name.slice(0, 2).toUpperCase() }}</span>
-          <span class="label">{{ g.name }}</span>
-        </template>
+        <img v-if="g.imagePath" class="banner" :src="mediaUrl(g.imagePath)!" :alt="g.name" draggable="false" />
+        <span v-else class="banner text">
+          {{ library.sidebarMode === "image" ? g.name : g.name.slice(0, 2).toUpperCase() }}
+        </span>
+        <span v-if="library.sidebarMode === 'full'" class="label">{{ g.name }}</span>
       </button>
     </TransitionGroup>
     <button class="add" @click="emit('add')">+ Add group</button>
@@ -155,8 +151,8 @@ function onClick(group: Group) {
         min="0"
         max="100"
         step="5"
-        title="Image size"
-        aria-label="Group image size"
+        title="Image height"
+        aria-label="Group image height"
       />
     </footer>
 
@@ -227,26 +223,22 @@ function onClick(group: Group) {
   height: 14px;
   fill: currentColor;
 }
-nav.image-only {
-  gap: 6px;
-}
-nav.image-only .group {
-  padding: 6px;
-}
 .banner {
+  display: block;
   width: 100%;
   height: var(--img);
   border-radius: 6px;
 }
 img.banner {
-  object-fit: contain;
+  object-fit: cover;
 }
 .banner.text {
   display: grid;
   place-items: center;
   padding: 0 8px;
-  background: var(--border);
+  background: linear-gradient(160deg, #2e3a4f, #1d232d);
   font-weight: 700;
+  font-size: min(1.1rem, calc(var(--img) * 0.32));
   text-align: center;
   overflow: hidden;
   line-height: 1.2;
@@ -254,17 +246,18 @@ img.banner {
 nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 nav.dragging {
   cursor: grabbing;
 }
 .group {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 6px;
   border: none;
   background: transparent;
   text-align: left;
@@ -286,22 +279,9 @@ nav.dragging {
 .list-move {
   transition: transform 0.18s ease;
 }
-.icon {
-  flex: none;
-  width: var(--img);
-  height: var(--img);
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  font-size: calc(var(--img) * 0.36);
-  font-weight: 700;
-  background: var(--border);
-}
-img.icon {
-  object-fit: contain;
-  background: transparent;
-}
 .label {
+  padding: 0 2px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -46,17 +46,13 @@ export const useLibrary = defineStore("library", () => {
   const sortKey = stored<SortKey>("kivotos.sort", "name");
   const cardSize = stored<number>("kivotos.cardSize", 170);
   const sidebarMode = stored<SidebarMode>("kivotos.sidebarMode", "full");
-  /** Sidebar image size, 0 (smallest) to 100 (largest). */
+  /** Sidebar image height, 0 (smallest) to 100 (largest). */
   const sidebarSize = stored<number>("kivotos.sidebarSize", 30);
 
-  /** Sidebar width and group image size in px, from the mode and size. */
+  /** Sidebar width and group image height in px. */
   const sidebarLayout = computed(() => {
     const t = Math.min(100, Math.max(0, sidebarSize.value)) / 100;
-    if (sidebarMode.value === "image") {
-      return { width: Math.round(230 + t * 170), image: Math.round(56 + t * 104) };
-    }
-    const icon = Math.round(32 + t * 64);
-    return { width: 198 + icon, image: icon };
+    return { width: 250, image: Math.round(48 + t * 112) };
   });
 
   const searching = computed(() => searchQuery.value.trim() !== "");
